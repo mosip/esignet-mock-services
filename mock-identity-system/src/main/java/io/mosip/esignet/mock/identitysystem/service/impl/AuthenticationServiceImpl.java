@@ -27,7 +27,7 @@ import io.mosip.esignet.mock.identitysystem.util.ErrorConstants;
 import io.mosip.esignet.mock.identitysystem.util.HelperUtil;
 import io.mosip.kernel.core.util.HMACUtils2;
 import io.mosip.kernel.core.util.StringUtils;
-import io.mosip.kernel.signature.dto.JWTSignatureRequestDto;
+import io.mosip.kernel.signature.dto.JWSSignatureRequestDto;
 import io.mosip.kernel.signature.dto.JWTSignatureResponseDto;
 import io.mosip.kernel.signature.service.SignatureService;
 import lombok.extern.slf4j.Slf4j;
@@ -98,6 +98,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Value("${mosip.mock.ida.kyc.default-language:eng}")
     private String defaultLanguage;
+
+    @Value("${mosip.mock.ida.kyc.sign-algorithm:PS256}")
+    private String kycSignAlgorithm;
 
     @Value("${mosip.esignet.mock.authenticator.ida.otp-channels}")
     private List<String> otpChannels;
@@ -365,14 +368,20 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     private String signKyc(ObjectNode kyc) throws JsonProcessingException {
         String payload = objectMapper.writeValueAsString(kyc);
-        JWTSignatureRequestDto jwtSignatureRequestDto = new JWTSignatureRequestDto();
-        jwtSignatureRequestDto.setApplicationId(APPLICATION_ID);
-        jwtSignatureRequestDto.setReferenceId("");
-        jwtSignatureRequestDto.setIncludePayload(true);
-        jwtSignatureRequestDto.setIncludeCertificate(false);
-        jwtSignatureRequestDto.setDataToSign(HelperUtil.b64Encode(payload));
-        jwtSignatureRequestDto.setIncludeCertHash(false);
-        JWTSignatureResponseDto responseDto = signatureService.jwtSign(jwtSignatureRequestDto);
+        // jwtSign always signs RSA keys with RS256 (algorithm is hardcoded in the keymanager),
+        // so jwsSign is used to be able to choose the algorithm (PS256 by default, FAPI 2.0 compliant).
+        JWSSignatureRequestDto jwsSignatureRequestDto = new JWSSignatureRequestDto();
+        jwsSignatureRequestDto.setApplicationId(APPLICATION_ID);
+        jwsSignatureRequestDto.setReferenceId("");
+        jwsSignatureRequestDto.setIncludePayload(true);
+        jwsSignatureRequestDto.setIncludeCertificate(false);
+        jwsSignatureRequestDto.setIncludeCertHash(false);
+        jwsSignatureRequestDto.setDataToSign(HelperUtil.b64Encode(payload));
+        jwsSignatureRequestDto.setValidateJson(false);
+        // true: sign over the base64url payload (regular JWS), no "b64":false/crit header.
+        jwsSignatureRequestDto.setB64JWSHeaderParam(true);
+        jwsSignatureRequestDto.setSignAlgorithm(kycSignAlgorithm);
+        JWTSignatureResponseDto responseDto = signatureService.jwsSign(jwsSignatureRequestDto);
         return responseDto.getJwtSignedData();
     }
 

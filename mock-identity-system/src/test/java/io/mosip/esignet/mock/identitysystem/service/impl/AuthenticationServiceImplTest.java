@@ -20,12 +20,14 @@ import io.mosip.esignet.mock.identitysystem.repository.PartnerDataRepository;
 import io.mosip.esignet.mock.identitysystem.repository.VerifiedClaimRepository;
 import io.mosip.esignet.mock.identitysystem.service.IdentityService;
 import io.mosip.esignet.mock.identitysystem.util.CacheUtilService;
+import io.mosip.kernel.signature.dto.JWSSignatureRequestDto;
 import io.mosip.kernel.signature.dto.JWTSignatureResponseDto;
 import io.mosip.kernel.signature.service.SignatureService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -560,11 +562,19 @@ public class AuthenticationServiceImplTest {
                 Mockito.anyString(), eq(Valid.ACTIVE), Mockito.anyString(), Mockito.anyString()))
                 .thenReturn(Optional.of(kycAuth));
         Mockito.when(identityService.getIdentity(Mockito.anyString())).thenReturn(identityData);
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
+        ReflectionTestUtils.setField(authenticationService, "kycSignAlgorithm", "PS256");
         KycExchangeResponseDto response = authenticationService.kycExchange(relyingPartyId, clientId, new KycExchangeDto(kycExchangeRequestDto, null, "JWS"));
         Assertions.assertNotNull(response);
         Assertions.assertEquals("signedData", response.getKyc());
+
+        ArgumentCaptor<JWSSignatureRequestDto> captor = ArgumentCaptor.forClass(JWSSignatureRequestDto.class);
+        Mockito.verify(signatureService).jwsSign(captor.capture());
+        Assertions.assertEquals("PS256", captor.getValue().getSignAlgorithm());
+        Assertions.assertTrue(captor.getValue().getIncludePayload());
+        Assertions.assertTrue(captor.getValue().getB64JWSHeaderParam());
+        Assertions.assertFalse(captor.getValue().getValidateJson());
     }
 
     @Test
@@ -607,7 +617,7 @@ public class AuthenticationServiceImplTest {
                 Mockito.anyString(), eq(Valid.ACTIVE), Mockito.anyString(), Mockito.anyString()))
                 .thenReturn(Optional.of(kycAuth));
         Mockito.when(identityService.getIdentity(Mockito.anyString())).thenReturn(identityData);
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
 
         MockIdentityException exception = Assertions.assertThrows(MockIdentityException.class, () ->
@@ -785,7 +795,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("jwtSignedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
         KycExchangeResponseDto kycExchangeResponseDto = authenticationService.kycExchange("relyingPartyId", "clientId", kycExchangeRequestDtoV2);
         Assertions.assertEquals("jwtSignedData", kycExchangeResponseDto.getKyc());
     }
@@ -964,7 +974,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("jwtSignedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
         KycExchangeResponseDto kycExchangeResponseDto = authenticationService.kycExchange("relyingPartyId", "clientId", kycExchangeRequestDtoV2);
         Assertions.assertEquals("jwtSignedData", kycExchangeResponseDto.getKyc());
@@ -1088,7 +1098,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("jwtSignedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
         KycExchangeResponseDto kycExchangeResponseDto = authenticationService.kycExchange("relyingPartyId", "clientId", kycExchangeRequestDtoV2);
         Assertions.assertEquals("jwtSignedData", kycExchangeResponseDto.getKyc());
@@ -1238,7 +1248,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("jwtSignedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
         KycExchangeResponseDto kycExchangeResponseDto = authenticationService.kycExchange("relyingPartyId", "clientId", kycExchangeRequestDtoV2);
         Assertions.assertEquals("jwtSignedData", kycExchangeResponseDto.getKyc());
@@ -1361,7 +1371,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("jwtSignedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
         KycExchangeResponseDto kycExchangeResponseDto = authenticationService.kycExchange("relyingPartyId", "clientId",
                 new KycExchangeDto(kycExchangeRequestDtoV2, acceptedClaims, "JWS"));
         Assertions.assertEquals("jwtSignedData", kycExchangeResponseDto.getKyc());
@@ -1609,7 +1619,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("signedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
         KycExchangeResponseDto response = authenticationService.kycExchange("relyingPartyId", "clientId",
                 new KycExchangeDto(kycExchangeRequestDto, acceptedClaimDetail, "JWS"));
@@ -1671,7 +1681,7 @@ public class AuthenticationServiceImplTest {
 
         JWTSignatureResponseDto jwtSignatureResponseDto = new JWTSignatureResponseDto();
         jwtSignatureResponseDto.setJwtSignedData("signedData");
-        Mockito.when(signatureService.jwtSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
+        Mockito.when(signatureService.jwsSign(Mockito.any())).thenReturn(jwtSignatureResponseDto);
 
         KycExchangeResponseDto response = authenticationService.kycExchange("relyingPartyId", "clientId",
                 new KycExchangeDto(kycExchangeRequestDto, acceptedClaimDetail, "JWS"));
